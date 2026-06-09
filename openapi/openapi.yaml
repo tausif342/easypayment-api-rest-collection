@@ -1,0 +1,1381 @@
+openapi: "3.0.3"
+
+info:
+  title: Easy Payment Gateway API
+  description: |
+    The Easy Payment Gateway API enables merchants to process payments, verify transactions,
+    handle refunds, and manage their merchant accounts programmatically.
+
+    ## Authentication
+    All API requests require authentication via an API Key passed in the `X-API-Key` header.
+    Some endpoints also require a Bearer token obtained from the authentication flow.
+
+    ## Base URL
+    - **Production**: `https://api.easypayment.dev`
+    - **Sandbox**: `https://sandbox-api.easypayment.dev`
+
+    ## Rate Limiting
+    | Tier        | Requests/Minute |
+    |-------------|-----------------|
+    | Standard    | 60              |
+    | Professional| 300             |
+    | Enterprise  | 1,000           |
+
+    Rate limit headers are included in every response:
+    - `X-RateLimit-Limit`: Maximum requests allowed per window
+    - `X-RateLimit-Remaining`: Requests remaining in current window
+    - `X-RateLimit-Reset`: UTC epoch timestamp when the rate limit resets
+
+    ## Error Handling
+    All errors follow a consistent JSON structure with `success: false`, an `error.code`,
+    and a human-readable `error.message`. See the Error Codes section for details.
+
+    ## Webhooks
+    Easy Payment sends webhook notifications for payment events. See the Webhook Setup Guide
+    for detailed instructions on receiving and verifying webhook events.
+  version: "1.0.0"
+  contact:
+    name: Easy Payment API Support
+    email: api-support@easypayment.dev
+    url: https://docs.easypayment.dev
+  license:
+    name: MIT
+    url: https://opensource.org/licenses/MIT
+
+servers:
+  - url: https://api.easypayment.dev
+    description: Production server
+    variables:
+      version:
+        default: v1
+        description: API version
+  - url: https://sandbox-api.easypayment.dev
+    description: Sandbox server for testing
+    variables:
+      version:
+        default: v1
+        description: API version
+
+security:
+  - ApiKeyAuth: []
+  - BearerAuth: []
+
+tags:
+  - name: Authentication
+    description: Obtain and refresh API access tokens
+  - name: Payments
+    description: Create, verify, and refund payments
+  - name: Merchant
+    description: Merchant profile and configuration management
+  - name: Webhooks
+    description: Webhook testing and event handling
+
+paths:
+  /api/auth/token:
+    post:
+      tags:
+        - Authentication
+      summary: Get access token
+      description: |
+        Obtain a new API access token using your merchant credentials.
+        The returned token is valid for 24 hours and should be used in the
+        `Authorization: Bearer <token>` header for subsequent requests.
+      operationId: getToken
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AuthTokenRequest"
+            example:
+              merchant_id: "MCH-2024-001"
+              api_key: "epk_live_9a8b7c6d5e4f3g2h1i0j"
+      responses:
+        "200":
+          description: Successfully obtained access token
+          headers:
+            X-RateLimit-Limit:
+              $ref: "#/components/headers/RateLimitLimit"
+            X-RateLimit-Remaining:
+              $ref: "#/components/headers/RateLimitRemaining"
+            X-RateLimit-Reset:
+              $ref: "#/components/headers/RateLimitReset"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuthTokenResponse"
+              example:
+                success: true
+                data:
+                  access_token: "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJtZXJjaGFudF9pZCI6Ik1DSC0yMDI0LTAwMSIsImlhdCI6MTcwMjM3MjgwMCwiZXhwIjoxNzAyNDU5MjAwfQ.abc123def456ghi789"
+                  token_type: "Bearer"
+                  expires_in: 86400
+        "401":
+          description: Invalid credentials
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+              example:
+                success: false
+                error:
+                  code: "AUTH_INVALID_CREDENTIALS"
+                  message: "Invalid merchant ID or API key provided."
+
+  /api/auth/refresh:
+    post:
+      tags:
+        - Authentication
+      summary: Refresh access token
+      description: |
+        Refresh an existing API access token. Use this endpoint before your current
+        token expires to maintain uninterrupted API access.
+      operationId: refreshToken
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RefreshTokenRequest"
+            example:
+              refresh_token: "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..."
+      responses:
+        "200":
+          description: Successfully refreshed access token
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuthTokenResponse"
+              example:
+                success: true
+                data:
+                  access_token: "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJtZXJjaGFudF9pZCI6Ik1DSC0yMDI0LTAwMSIsImlhdCI6MTcwMjQ1OTIwMCwiZXhwIjoxNzAyNTQ1NjAwfQ.xyz789abc012def345"
+                  token_type: "Bearer"
+                  expires_in: 86400
+        "401":
+          description: Invalid or expired refresh token
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /api/pay/create:
+    post:
+      tags:
+        - Payments
+      summary: Create a new payment
+      description: |
+        Create a new payment through the Easy Payment Gateway. This endpoint initiates
+        a payment transaction and returns a transaction ID along with payment details
+        including a checkout URL that can be redirected to.
+
+        The `slug` field should be a unique identifier from your system (e.g., order ID).
+        Duplicate slugs for the same merchant will be rejected.
+      operationId: createPayment
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreatePaymentRequest"
+            example:
+              slug: "order-2024-12345"
+              amount: 2999.99
+              method: "card"
+              customerName: "John Doe"
+              customerEmail: "john.doe@example.com"
+              customerPhone: "+8801712345678"
+      responses:
+        "200":
+          description: Payment created successfully
+          headers:
+            X-RateLimit-Limit:
+              $ref: "#/components/headers/RateLimitLimit"
+            X-RateLimit-Remaining:
+              $ref: "#/components/headers/RateLimitRemaining"
+            X-RateLimit-Reset:
+              $ref: "#/components/headers/RateLimitReset"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CreatePaymentResponse"
+              example:
+                success: true
+                data:
+                  trxId: "EP-TXN-20240312-78901"
+                  slug: "order-2024-12345"
+                  amount: 2999.99
+                  currency: "BDT"
+                  method: "card"
+                  status: "pending"
+                  customerName: "John Doe"
+                  customerEmail: "john.doe@example.com"
+                  customerPhone: "+8801712345678"
+                  paymentUrl: "https://pay.easypayment.dev/checkout/EP-TXN-20240312-78901"
+                  expiresAt: "2024-03-12T15:30:00Z"
+                  createdAt: "2024-03-12T10:00:00Z"
+        "400":
+          description: Bad request - Invalid payment method or duplicate slug
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+              example:
+                success: false
+                error:
+                  code: "DUPLICATE_SLUG"
+                  message: "A payment with this slug already exists for your merchant account."
+        "401":
+          description: Missing or invalid authentication
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "422":
+          description: Validation error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ValidationError"
+              example:
+                success: false
+                error:
+                  code: "VALIDATION_ERROR"
+                  message: "Invalid request body"
+                  details:
+                    - field: "amount"
+                      message: "Amount must be greater than 0"
+                    - field: "customerEmail"
+                      message: "Invalid email format"
+        "429":
+          description: Rate limit exceeded
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /api/pay/verify/{trxId}:
+    get:
+      tags:
+        - Payments
+      summary: Verify payment status
+      description: |
+        Verify the current status of a payment transaction. Use this endpoint to check
+        whether a payment has been completed, is still pending, or has failed.
+
+        It is recommended to poll this endpoint (with a 5-second interval) after creating
+        a payment until a terminal status (`completed`, `failed`, `cancelled`, `expired`) is reached.
+      operationId: verifyPayment
+      parameters:
+        - name: trxId
+          in: path
+          required: true
+          description: The transaction ID returned by the Create Payment endpoint
+          schema:
+            type: string
+            pattern: "^EP-TXN-"
+          example: "EP-TXN-20240312-78901"
+      responses:
+        "200":
+          description: Payment verification result
+          headers:
+            X-RateLimit-Limit:
+              $ref: "#/components/headers/RateLimitLimit"
+            X-RateLimit-Remaining:
+              $ref: "#/components/headers/RateLimitRemaining"
+            X-RateLimit-Reset:
+              $ref: "#/components/headers/RateLimitReset"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/VerifyPaymentResponse"
+              example:
+                success: true
+                data:
+                  trxId: "EP-TXN-20240312-78901"
+                  slug: "order-2024-12345"
+                  amount: 2999.99
+                  currency: "BDT"
+                  method: "card"
+                  status: "completed"
+                  customerName: "John Doe"
+                  customerEmail: "john.doe@example.com"
+                  customerPhone: "+8801712345678"
+                  cardLast4: "4242"
+                  cardBrand: "visa"
+                  paidAt: "2024-03-12T10:05:32Z"
+                  createdAt: "2024-03-12T10:00:00Z"
+        "401":
+          description: Missing or invalid authentication
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: Transaction not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+              example:
+                success: false
+                error:
+                  code: "TXN_NOT_FOUND"
+                  message: "Transaction with ID 'EP-TXN-INVALID' was not found."
+
+  /api/pay/refund:
+    post:
+      tags:
+        - Payments
+      summary: Refund a payment
+      description: |
+        Initiate a full refund for a completed payment. The refund will be processed
+        back to the original payment method.
+
+        **Refund Processing Times:**
+        - Card payments: 3-5 business days
+        - Mobile banking: 1-2 business days
+        - Bank transfer: 5-7 business days
+
+        Only transactions with `completed` status can be refunded. Partial refunds are
+        not currently supported through this endpoint.
+      operationId: refundPayment
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RefundPaymentRequest"
+            example:
+              trxId: "EP-TXN-20240312-78901"
+      responses:
+        "200":
+          description: Refund initiated successfully
+          headers:
+            X-RateLimit-Limit:
+              $ref: "#/components/headers/RateLimitLimit"
+            X-RateLimit-Remaining:
+              $ref: "#/components/headers/RateLimitRemaining"
+            X-RateLimit-Reset:
+              $ref: "#/components/headers/RateLimitReset"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RefundPaymentResponse"
+              example:
+                success: true
+                data:
+                  refundId: "EP-RFD-20240312-45678"
+                  trxId: "EP-TXN-20240312-78901"
+                  amount: 2999.99
+                  currency: "BDT"
+                  status: "processing"
+                  refundMethod: "original"
+                  estimatedCompletion: "2024-03-17T10:00:00Z"
+                  initiatedAt: "2024-03-12T12:00:00Z"
+        "400":
+          description: Refund not allowed for this transaction
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+              example:
+                success: false
+                error:
+                  code: "REFUND_NOT_ALLOWED"
+                  message: "This transaction cannot be refunded. Only completed transactions are eligible for refund. Current status: pending"
+        "401":
+          description: Missing or invalid authentication
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: Transaction not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /api/merchant/me:
+    get:
+      tags:
+        - Merchant
+      summary: Get merchant profile
+      description: |
+        Retrieve the authenticated merchant's profile information including
+        business details, account status, and configuration.
+      operationId: getMerchantProfile
+      responses:
+        "200":
+          description: Merchant profile retrieved successfully
+          headers:
+            X-RateLimit-Limit:
+              $ref: "#/components/headers/RateLimitLimit"
+            X-RateLimit-Remaining:
+              $ref: "#/components/headers/RateLimitRemaining"
+            X-RateLimit-Reset:
+              $ref: "#/components/headers/RateLimitReset"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MerchantProfileResponse"
+              example:
+                success: true
+                data:
+                  merchantId: "MCH-2024-001"
+                  businessName: "TechStore BD"
+                  businessEmail: "admin@techstorebd.com"
+                  businessPhone: "+8801812345678"
+                  businessAddress: "123 Gulshan Avenue, Dhaka 1212, Bangladesh"
+                  website: "https://techstorebd.com"
+                  status: "active"
+                  tier: "professional"
+                  currency: "BDT"
+                  kycStatus: "verified"
+                  webhookUrl: "https://techstorebd.com/webhooks/easypayment"
+                  webhookEnabled: true
+                  createdAt: "2023-06-15T08:00:00Z"
+        "401":
+          description: Missing or invalid authentication
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /api/merchant/methods:
+    get:
+      tags:
+        - Merchant
+      summary: Get available payment methods
+      description: |
+        Retrieve the list of payment methods available to the authenticated merchant.
+        The available methods depend on the merchant's tier and KYC verification status.
+      operationId: getPaymentMethods
+      responses:
+        "200":
+          description: Payment methods retrieved successfully
+          headers:
+            X-RateLimit-Limit:
+              $ref: "#/components/headers/RateLimitLimit"
+            X-RateLimit-Remaining:
+              $ref: "#/components/headers/RateLimitRemaining"
+            X-RateLimit-Reset:
+              $ref: "#/components/headers/RateLimitReset"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PaymentMethodsResponse"
+        "401":
+          description: Missing or invalid authentication
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /api/merchant/transactions:
+    get:
+      tags:
+        - Merchant
+      summary: Get merchant transactions
+      description: |
+        Retrieve a paginated list of transactions for the authenticated merchant.
+        Supports filtering by status, payment method, date range, and sorting.
+      operationId: getTransactions
+      parameters:
+        - name: page
+          in: query
+          description: Page number for pagination
+          schema:
+            type: integer
+            minimum: 1
+            default: 1
+          example: 1
+        - name: limit
+          in: query
+          description: Number of results per page
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 20
+          example: 20
+        - name: status
+          in: query
+          description: Filter by transaction status
+          schema:
+            type: string
+            enum:
+              - pending
+              - processing
+              - completed
+              - failed
+              - refunded
+              - partial_refund
+              - cancelled
+              - expired
+          example: "completed"
+        - name: method
+          in: query
+          description: Filter by payment method
+          schema:
+            type: string
+            enum:
+              - card
+              - mobile_banking
+              - net_banking
+              - wallet
+              - bank_transfer
+              - crypto
+        - name: fromDate
+          in: query
+          description: Filter from date (ISO 8601 format)
+          schema:
+            type: string
+            format: date-time
+          example: "2024-03-01T00:00:00Z"
+        - name: toDate
+          in: query
+          description: Filter to date (ISO 8601 format)
+          schema:
+            type: string
+            format: date-time
+          example: "2024-03-31T23:59:59Z"
+        - name: sort
+          in: query
+          description: Sort field
+          schema:
+            type: string
+            enum:
+              - createdAt
+              - amount
+            default: createdAt
+        - name: order
+          in: query
+          description: Sort order
+          schema:
+            type: string
+            enum:
+              - asc
+              - desc
+            default: desc
+      responses:
+        "200":
+          description: Transactions retrieved successfully
+          headers:
+            X-RateLimit-Limit:
+              $ref: "#/components/headers/RateLimitLimit"
+            X-RateLimit-Remaining:
+              $ref: "#/components/headers/RateLimitRemaining"
+            X-RateLimit-Reset:
+              $ref: "#/components/headers/RateLimitReset"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TransactionsResponse"
+        "401":
+          description: Missing or invalid authentication
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "422":
+          description: Invalid query parameters
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /api/merchant/webhook:
+    post:
+      tags:
+        - Webhooks
+      summary: Test webhook endpoint
+      description: |
+        Test your webhook endpoint by sending a sample webhook event. This endpoint
+        allows you to verify that your webhook handler is correctly receiving and
+        processing events. The test event will be sent to the webhook URL configured
+        in your merchant profile.
+
+        This endpoint does not create a real transaction - it only sends a test
+        webhook event to your configured URL.
+      operationId: testWebhook
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TestWebhookRequest"
+            example:
+              eventType: "payment.completed"
+              payload:
+                trxId: "EP-TXN-20240312-78901"
+                slug: "order-2024-12345"
+                amount: 2999.99
+                currency: "BDT"
+                method: "card"
+                status: "completed"
+                customerName: "John Doe"
+                customerEmail: "john.doe@example.com"
+      responses:
+        "200":
+          description: Webhook test sent successfully
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TestWebhookResponse"
+              example:
+                success: true
+                data:
+                  webhookId: "ep_wh_test_9f8e7d6c5b4a"
+                  eventType: "payment.completed"
+                  sentAt: "2024-03-12T12:30:00Z"
+                  webhookUrl: "https://techstorebd.com/webhooks/easypayment"
+                  responseStatus: 200
+                  responseTime: 245
+                  signature: "sha256=a1b2c3d4e5f6g7h8i9j0k1l2m3n4o5p6q7r8s9t0u1v2w3x4y5z6a7b8c9d0e1f2"
+        "400":
+          description: Webhook URL not configured
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+              example:
+                success: false
+                error:
+                  code: "WEBHOOK_URL_NOT_SET"
+                  message: "No webhook URL configured. Please set a webhook URL in your merchant dashboard before testing."
+        "401":
+          description: Missing or invalid authentication
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+components:
+  securitySchemes:
+    ApiKeyAuth:
+      type: apiKey
+      in: header
+      name: X-API-Key
+      description: Your API key from the Easy Payment merchant dashboard. Prefix with `epk_live_` for production or `epk_test_` for sandbox.
+    BearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: JWT access token obtained from the `/api/auth/token` endpoint. Valid for 24 hours.
+
+  headers:
+    RateLimitLimit:
+      description: Maximum number of requests allowed per rate limit window
+      schema:
+        type: integer
+        example: 60
+    RateLimitRemaining:
+      description: Number of requests remaining in the current rate limit window
+      schema:
+        type: integer
+        example: 55
+    RateLimitReset:
+      description: UTC epoch timestamp when the rate limit window resets
+      schema:
+        type: integer
+        example: 1710241200
+
+  schemas:
+    AuthTokenRequest:
+      type: object
+      required:
+        - merchant_id
+        - api_key
+      properties:
+        merchant_id:
+          type: string
+          description: Your merchant identifier
+          example: "MCH-2024-001"
+          maxLength: 64
+        api_key:
+          type: string
+          description: Your API key from the merchant dashboard
+          example: "epk_live_9a8b7c6d5e4f3g2h1i0j"
+          maxLength: 128
+
+    RefreshTokenRequest:
+      type: object
+      required:
+        - refresh_token
+      properties:
+        refresh_token:
+          type: string
+          description: Your current valid API token
+          example: "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..."
+
+    AuthTokenResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+          example: true
+        data:
+          type: object
+          properties:
+            access_token:
+              type: string
+              description: JWT access token for authenticated requests
+              example: "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJtZXJjaGFudF9pZCI6Ik1DSC0yMDI0LTAwMSIsImlhdCI6MTcwMjM3MjgwMCwiZXhwIjoxNzAyNDU5MjAwfQ.abc123def456ghi789"
+            token_type:
+              type: string
+              description: Token type (always "Bearer")
+              example: "Bearer"
+              enum:
+                - Bearer
+            expires_in:
+              type: integer
+              description: Token lifetime in seconds
+              example: 86400
+
+    CreatePaymentRequest:
+      type: object
+      required:
+        - slug
+        - amount
+        - method
+        - customerName
+        - customerEmail
+        - customerPhone
+      properties:
+        slug:
+          type: string
+          description: Unique identifier for this payment in your system (e.g., order ID)
+          example: "order-2024-12345"
+          maxLength: 128
+        amount:
+          type: number
+          description: Payment amount in the merchant's default currency
+          example: 2999.99
+          minimum: 0.01
+          exclusiveMinimum: true
+        method:
+          type: string
+          description: Payment method
+          example: "card"
+          enum:
+            - card
+            - mobile_banking
+            - net_banking
+            - wallet
+            - bank_transfer
+            - crypto
+        customerName:
+          type: string
+          description: Full name of the customer
+          example: "John Doe"
+          maxLength: 255
+        customerEmail:
+          type: string
+          description: Email address of the customer
+          example: "john.doe@example.com"
+          format: email
+          maxLength: 255
+        customerPhone:
+          type: string
+          description: Phone number of the customer with country code
+          example: "+8801712345678"
+          maxLength: 20
+
+    CreatePaymentResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+          example: true
+        data:
+          type: object
+          properties:
+            trxId:
+              type: string
+              description: Unique transaction identifier
+              example: "EP-TXN-20240312-78901"
+            slug:
+              type: string
+              description: Your provided slug
+              example: "order-2024-12345"
+            amount:
+              type: number
+              description: Payment amount
+              example: 2999.99
+            currency:
+              type: string
+              description: Transaction currency (3-letter ISO code)
+              example: "BDT"
+            method:
+              type: string
+              description: Payment method used
+              example: "card"
+            status:
+              type: string
+              description: Current transaction status
+              example: "pending"
+              enum:
+                - pending
+                - processing
+                - completed
+                - failed
+                - refunded
+                - partial_refund
+                - cancelled
+                - expired
+            customerName:
+              type: string
+              example: "John Doe"
+            customerEmail:
+              type: string
+              example: "john.doe@example.com"
+            customerPhone:
+              type: string
+              example: "+8801712345678"
+            paymentUrl:
+              type: string
+              description: URL to redirect the customer for payment completion
+              example: "https://pay.easypayment.dev/checkout/EP-TXN-20240312-78901"
+              format: uri
+            expiresAt:
+              type: string
+              description: When the payment link expires
+              example: "2024-03-12T15:30:00Z"
+              format: date-time
+            createdAt:
+              type: string
+              description: When the payment was created
+              example: "2024-03-12T10:00:00Z"
+              format: date-time
+
+    VerifyPaymentResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+          example: true
+        data:
+          type: object
+          properties:
+            trxId:
+              type: string
+              example: "EP-TXN-20240312-78901"
+            slug:
+              type: string
+              example: "order-2024-12345"
+            amount:
+              type: number
+              example: 2999.99
+            currency:
+              type: string
+              example: "BDT"
+            method:
+              type: string
+              example: "card"
+            status:
+              type: string
+              description: Current transaction status
+              example: "completed"
+              enum:
+                - pending
+                - processing
+                - completed
+                - failed
+                - refunded
+                - partial_refund
+                - cancelled
+                - expired
+            customerName:
+              type: string
+              example: "John Doe"
+            customerEmail:
+              type: string
+              example: "john.doe@example.com"
+            customerPhone:
+              type: string
+              example: "+8801712345678"
+            cardLast4:
+              type: string
+              description: Last 4 digits of the card used (only for card payments)
+              example: "4242"
+            cardBrand:
+              type: string
+              description: Card brand (only for card payments)
+              example: "visa"
+              enum:
+                - visa
+                - mastercard
+                - amex
+            paidAt:
+              type: string
+              description: When the payment was completed
+              example: "2024-03-12T10:05:32Z"
+              format: date-time
+            paymentUrl:
+              type: string
+              description: Payment URL (present if status is pending)
+              example: "https://pay.easypayment.dev/checkout/EP-TXN-20240312-78901"
+              format: uri
+            expiresAt:
+              type: string
+              description: When the payment link expires (present if status is pending)
+              example: "2024-03-12T15:30:00Z"
+              format: date-time
+            createdAt:
+              type: string
+              example: "2024-03-12T10:00:00Z"
+              format: date-time
+
+    RefundPaymentRequest:
+      type: object
+      required:
+        - trxId
+      properties:
+        trxId:
+          type: string
+          description: The transaction ID of the payment to refund
+          example: "EP-TXN-20240312-78901"
+
+    RefundPaymentResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+          example: true
+        data:
+          type: object
+          properties:
+            refundId:
+              type: string
+              description: Unique refund identifier
+              example: "EP-RFD-20240312-45678"
+            trxId:
+              type: string
+              description: Original transaction ID
+              example: "EP-TXN-20240312-78901"
+            amount:
+              type: number
+              description: Refund amount
+              example: 2999.99
+            currency:
+              type: string
+              example: "BDT"
+            status:
+              type: string
+              description: Refund processing status
+              example: "processing"
+              enum:
+                - processing
+                - completed
+                - failed
+            refundMethod:
+              type: string
+              description: Refund method (always "original" - refunded to original payment method)
+              example: "original"
+            estimatedCompletion:
+              type: string
+              description: Estimated date when the refund will be completed
+              example: "2024-03-17T10:00:00Z"
+              format: date-time
+            initiatedAt:
+              type: string
+              description: When the refund was initiated
+              example: "2024-03-12T12:00:00Z"
+              format: date-time
+
+    MerchantProfileResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+          example: true
+        data:
+          type: object
+          properties:
+            merchantId:
+              type: string
+              example: "MCH-2024-001"
+            businessName:
+              type: string
+              example: "TechStore BD"
+            businessEmail:
+              type: string
+              example: "admin@techstorebd.com"
+            businessPhone:
+              type: string
+              example: "+8801812345678"
+            businessAddress:
+              type: string
+              example: "123 Gulshan Avenue, Dhaka 1212, Bangladesh"
+            website:
+              type: string
+              example: "https://techstorebd.com"
+              format: uri
+            status:
+              type: string
+              example: "active"
+              enum:
+                - active
+                - suspended
+                - pending
+            tier:
+              type: string
+              example: "professional"
+              enum:
+                - standard
+                - professional
+                - enterprise
+            currency:
+              type: string
+              example: "BDT"
+            kycStatus:
+              type: string
+              example: "verified"
+              enum:
+                - unverified
+                - pending
+                - verified
+            webhookUrl:
+              type: string
+              example: "https://techstorebd.com/webhooks/easypayment"
+              format: uri
+            webhookEnabled:
+              type: boolean
+              example: true
+            createdAt:
+              type: string
+              example: "2023-06-15T08:00:00Z"
+              format: date-time
+
+    PaymentMethod:
+      type: object
+      properties:
+        code:
+          type: string
+          description: Payment method code (use this in Create Payment requests)
+          example: "card"
+        name:
+          type: string
+          description: Human-readable payment method name
+          example: "Credit/Debit Card"
+        status:
+          type: string
+          description: Whether this method is active for your account
+          example: "active"
+          enum:
+            - active
+            - inactive
+        currencies:
+          type: array
+          description: Supported currencies for this method
+          items:
+            type: string
+          example: ["BDT", "USD"]
+        minAmount:
+          type: number
+          description: Minimum transaction amount
+          example: 10.00
+        maxAmount:
+          type: number
+          description: Maximum transaction amount
+          example: 500000.00
+        feePercent:
+          type: number
+          description: Processing fee percentage
+          example: 2.5
+        description:
+          type: string
+          description: Detailed description of the payment method
+          example: "Visa, Mastercard, and AMEX cards"
+
+    PaymentMethodsResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+          example: true
+        data:
+          type: array
+          items:
+            $ref: "#/components/schemas/PaymentMethod"
+
+    Transaction:
+      type: object
+      properties:
+        trxId:
+          type: string
+          example: "EP-TXN-20240312-78901"
+        slug:
+          type: string
+          example: "order-2024-12345"
+        amount:
+          type: number
+          example: 2999.99
+        currency:
+          type: string
+          example: "BDT"
+        method:
+          type: string
+          example: "card"
+        status:
+          type: string
+          example: "completed"
+          enum:
+            - pending
+            - processing
+            - completed
+            - failed
+            - refunded
+            - partial_refund
+            - cancelled
+            - expired
+        customerName:
+          type: string
+          example: "John Doe"
+        customerEmail:
+          type: string
+          example: "john.doe@example.com"
+        paidAt:
+          type: string
+          example: "2024-03-12T10:05:32Z"
+          format: date-time
+        createdAt:
+          type: string
+          example: "2024-03-12T10:00:00Z"
+          format: date-time
+
+    Pagination:
+      type: object
+      properties:
+        page:
+          type: integer
+          description: Current page number
+          example: 1
+        limit:
+          type: integer
+          description: Number of results per page
+          example: 20
+        totalRecords:
+          type: integer
+          description: Total number of matching records
+          example: 156
+        totalPages:
+          type: integer
+          description: Total number of pages
+          example: 8
+        hasNextPage:
+          type: boolean
+          description: Whether a next page exists
+          example: true
+        hasPrevPage:
+          type: boolean
+          description: Whether a previous page exists
+          example: false
+
+    TransactionsResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+          example: true
+        data:
+          type: object
+          properties:
+            transactions:
+              type: array
+              items:
+                $ref: "#/components/schemas/Transaction"
+            pagination:
+              $ref: "#/components/schemas/Pagination"
+
+    TestWebhookRequest:
+      type: object
+      required:
+        - eventType
+        - payload
+      properties:
+        eventType:
+          type: string
+          description: Type of webhook event to test
+          example: "payment.completed"
+          enum:
+            - payment.completed
+            - payment.failed
+            - payment.refunded
+            - payment.cancelled
+        payload:
+          type: object
+          description: Sample payload data to include in the test webhook
+          properties:
+            trxId:
+              type: string
+              example: "EP-TXN-20240312-78901"
+            slug:
+              type: string
+              example: "order-2024-12345"
+            amount:
+              type: number
+              example: 2999.99
+            currency:
+              type: string
+              example: "BDT"
+            method:
+              type: string
+              example: "card"
+            status:
+              type: string
+              example: "completed"
+            customerName:
+              type: string
+              example: "John Doe"
+            customerEmail:
+              type: string
+              example: "john.doe@example.com"
+
+    TestWebhookResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+          example: true
+        data:
+          type: object
+          properties:
+            webhookId:
+              type: string
+              description: Unique identifier for this webhook test
+              example: "ep_wh_test_9f8e7d6c5b4a"
+            eventType:
+              type: string
+              example: "payment.completed"
+            sentAt:
+              type: string
+              example: "2024-03-12T12:30:00Z"
+              format: date-time
+            webhookUrl:
+              type: string
+              description: The URL the test webhook was sent to
+              example: "https://techstorebd.com/webhooks/easypayment"
+              format: uri
+            responseStatus:
+              type: integer
+              description: HTTP status code returned by your webhook endpoint
+              example: 200
+            responseTime:
+              type: integer
+              description: Response time in milliseconds
+              example: 245
+            signature:
+              type: string
+              description: The HMAC-SHA256 signature that was included in the webhook
+              example: "sha256=a1b2c3d4e5f6g7h8i9j0k1l2m3n4o5p6q7r8s9t0u1v2w3x4y5z6a7b8c9d0e1f2"
+
+    WebhookEvent:
+      type: object
+      description: The structure of webhook events sent by Easy Payment to your endpoint
+      properties:
+        event:
+          type: string
+          description: Event type identifier
+          example: "payment.completed"
+          enum:
+            - payment.completed
+            - payment.failed
+            - payment.refunded
+            - payment.cancelled
+        data:
+          type: object
+          description: Event-specific data
+          properties:
+            trxId:
+              type: string
+              example: "EP-TXN-20240312-78901"
+            slug:
+              type: string
+              example: "order-2024-12345"
+            amount:
+              type: number
+              example: 2999.99
+            currency:
+              type: string
+              example: "BDT"
+            method:
+              type: string
+              example: "card"
+            status:
+              type: string
+              example: "completed"
+            customerName:
+              type: string
+              example: "John Doe"
+            customerEmail:
+              type: string
+              example: "john.doe@example.com"
+            customerPhone:
+              type: string
+              example: "+8801712345678"
+            paidAt:
+              type: string
+              example: "2024-03-12T10:05:32Z"
+              format: date-time
+        timestamp:
+          type: string
+          description: ISO 8601 timestamp of the event
+          example: "2024-03-12T10:05:32Z"
+          format: date-time
+        merchantId:
+          type: string
+          description: Your merchant identifier
+          example: "MCH-2024-001"
+
+    ErrorResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+          example: false
+        error:
+          type: object
+          properties:
+            code:
+              type: string
+              description: Machine-readable error code for programmatic handling
+              example: "AUTH_INVALID_CREDENTIALS"
+            message:
+              type: string
+              description: Human-readable error description
+              example: "Invalid merchant ID or API key provided."
+
+    ValidationError:
+      type: object
+      properties:
+        success:
+          type: boolean
+          example: false
+        error:
+          type: object
+          properties:
+            code:
+              type: string
+              example: "VALIDATION_ERROR"
+            message:
+              type: string
+              example: "Invalid request body"
+            details:
+              type: array
+              items:
+                type: object
+                properties:
+                  field:
+                    type: string
+                    description: The field that failed validation
+                    example: "amount"
+                  message:
+                    type: string
+                    description: Description of the validation failure
+                    example: "Amount must be greater than 0"

@@ -1,0 +1,615 @@
+{
+	"_type": "export",
+	"__export_format": 4,
+	"__export_date": "2024-03-12T12:00:00.000Z",
+	"__export_source": "insomnia.desktop.app:v8.6.1",
+	"resources": [
+		{
+			"_id": "wrk_easypayment",
+			"parentId": null,
+			"modified": 1710237600000,
+			"created": 1710237600000,
+			"name": "Easy Payment API",
+			"description": "Complete API collection for the Easy Payment Gateway platform. Includes endpoints for payment processing, merchant management, and webhook integration.",
+			"scope": "collection",
+			"_type": "workspace"
+		},
+		{
+			"_id": "env_easypayment_base",
+			"parentId": "wrk_easypayment",
+			"modified": 1710237600000,
+			"created": 1710237600000,
+			"name": "Base Environment",
+			"data": {
+				"base_url": "https://api.easypayment.dev",
+				"merchant_id": "MCH-2024-001",
+				"api_key": "epk_live_9a8b7c6d5e4f3g2h1i0j",
+				"api_token": "",
+				"webhook_secret": "whsec_1a2b3c4d5e6f7g8h9i0j"
+			},
+			"dataPropertyOrder": {
+				"&": [
+					"base_url",
+					"merchant_id",
+					"api_key",
+					"api_token",
+					"webhook_secret"
+				]
+			},
+			"color": null,
+			"isPrivate": false,
+			"metaSortKey": 1710237600000,
+			"_type": "environment"
+		},
+		{
+			"_id": "env_easypayment_dev",
+			"parentId": "env_easypayment_base",
+			"modified": 1710237600000,
+			"created": 1710237600000,
+			"name": "Development",
+			"data": {
+				"base_url": "https://sandbox-api.easypayment.dev",
+				"api_key": "epk_test_1a2b3c4d5e6f7g8h9i0j"
+			},
+			"dataPropertyOrder": {
+				"&": [
+					"base_url",
+					"api_key"
+				]
+			},
+			"color": null,
+			"isPrivate": false,
+			"metaSortKey": 1710237601000,
+			"_type": "environment"
+		},
+		{
+			"_id": "fld_authentication",
+			"parentId": "wrk_easypayment",
+			"modified": 1710237600000,
+			"created": 1710237600000,
+			"name": "Authentication",
+			"description": "Endpoints for obtaining and refreshing API authentication tokens.",
+			"environment": {},
+			"environmentPropertyOrder": null,
+			"metaSortKey": 1710237600000,
+			"_type": "request_group"
+		},
+		{
+			"_id": "fld_payments",
+			"parentId": "wrk_easypayment",
+			"modified": 1710237600000,
+			"created": 1710237600000,
+			"name": "Payments",
+			"description": "Core payment processing endpoints for creating, verifying, and refunding payments.",
+			"environment": {},
+			"environmentPropertyOrder": null,
+			"metaSortKey": 1710237600500,
+			"_type": "request_group"
+		},
+		{
+			"_id": "fld_merchant",
+			"parentId": "wrk_easypayment",
+			"modified": 1710237600000,
+			"created": 1710237600000,
+			"name": "Merchant",
+			"description": "Merchant management endpoints for retrieving profile information, payment methods, and transactions.",
+			"environment": {},
+			"environmentPropertyOrder": null,
+			"metaSortKey": 1710237601000,
+			"_type": "request_group"
+		},
+		{
+			"_id": "fld_webhooks",
+			"parentId": "wrk_easypayment",
+			"modified": 1710237600000,
+			"created": 1710237600000,
+			"name": "Webhooks",
+			"description": "Webhook testing and signature verification endpoints.",
+			"environment": {},
+			"environmentPropertyOrder": null,
+			"metaSortKey": 1710237601500,
+			"_type": "request_group"
+		},
+		{
+			"_id": "req_auth_get_token",
+			"parentId": "fld_authentication",
+			"modified": 1710237600000,
+			"created": 1710237600000,
+			"url": {
+				"raw": "{{ base_url }}/api/auth/token",
+				"protocol": "https",
+				"host": [
+					"{{ base_url }}"
+				],
+				"path": [
+					"api",
+					"auth",
+					"token"
+				]
+			},
+			"name": "Get Token",
+			"description": "Obtain a new API access token using your merchant credentials. The returned token is valid for 24 hours and should be used in the Authorization: Bearer header for subsequent requests.",
+			"method": "POST",
+			"body": {
+				"mimeType": "application/json",
+				"text": "{\n    \"merchant_id\": \"{{ merchant_id }}\",\n    \"api_key\": \"{{ api_key }}\"\n}"
+			},
+			"parameters": [],
+			"headers": [
+				{
+					"name": "Content-Type",
+					"value": "application/json"
+				},
+				{
+					"name": "Accept",
+					"value": "application/json"
+				}
+			],
+			"authentication": {
+				"disabled": true
+			},
+			"metaSortKey": 1710237600000,
+			"settingStoreCookies": true,
+			"settingSendCookies": true,
+			"settingDisableRenderRequestBody": false,
+			"settingEncodeUrl": true,
+			"settingRebuildPath": true,
+			"settingFollowRedirects": "global",
+			"_type": "request"
+		},
+		{
+			"_id": "req_auth_refresh_token",
+			"parentId": "fld_authentication",
+			"modified": 1710237600000,
+			"created": 1710237600000,
+			"url": {
+				"raw": "{{ base_url }}/api/auth/refresh",
+				"protocol": "https",
+				"host": [
+					"{{ base_url }}"
+				],
+				"path": [
+					"api",
+					"auth",
+					"refresh"
+				]
+			},
+			"name": "Refresh Token",
+			"description": "Refresh an existing API access token. Use this endpoint before your current token expires to maintain uninterrupted API access.",
+			"method": "POST",
+			"body": {
+				"mimeType": "application/json",
+				"text": "{\n    \"refresh_token\": \"{{ api_token }}\"\n}"
+			},
+			"parameters": [],
+			"headers": [
+				{
+					"name": "Content-Type",
+					"value": "application/json"
+				},
+				{
+					"name": "Accept",
+					"value": "application/json"
+				}
+			],
+			"authentication": {
+				"disabled": true
+			},
+			"metaSortKey": 1710237600100,
+			"settingStoreCookies": true,
+			"settingSendCookies": true,
+			"settingDisableRenderRequestBody": false,
+			"settingEncodeUrl": true,
+			"settingRebuildPath": true,
+			"settingFollowRedirects": "global",
+			"_type": "request"
+		},
+		{
+			"_id": "req_pay_create",
+			"parentId": "fld_payments",
+			"modified": 1710237600000,
+			"created": 1710237600000,
+			"url": {
+				"raw": "{{ base_url }}/api/pay/create",
+				"protocol": "https",
+				"host": [
+					"{{ base_url }}"
+				],
+				"path": [
+					"api",
+					"pay",
+					"create"
+				]
+			},
+			"name": "Create Payment",
+			"description": "Create a new payment through the Easy Payment Gateway. Returns a transaction ID and payment URL.",
+			"method": "POST",
+			"body": {
+				"mimeType": "application/json",
+				"text": "{\n    \"slug\": \"order-2024-12345\",\n    \"amount\": 2999.99,\n    \"method\": \"card\",\n    \"customerName\": \"John Doe\",\n    \"customerEmail\": \"john.doe@example.com\",\n    \"customerPhone\": \"+8801712345678\"\n}"
+			},
+			"parameters": [],
+			"headers": [
+				{
+					"name": "Content-Type",
+					"value": "application/json"
+				},
+				{
+					"name": "Accept",
+					"value": "application/json"
+				}
+			],
+			"authentication": {
+				"type": "apikey",
+				"disabled": false,
+				"key": "X-API-Key",
+				"value": "{{ api_key }}",
+				"addTo": "header"
+			},
+			"metaSortKey": 1710237600000,
+			"settingStoreCookies": true,
+			"settingSendCookies": true,
+			"settingDisableRenderRequestBody": false,
+			"settingEncodeUrl": true,
+			"settingRebuildPath": true,
+			"settingFollowRedirects": "global",
+			"_type": "request"
+		},
+		{
+			"_id": "req_pay_verify",
+			"parentId": "fld_payments",
+			"modified": 1710237600000,
+			"created": 1710237600000,
+			"url": {
+				"raw": "{{ base_url }}/api/pay/verify/EP-TXN-20240312-78901",
+				"protocol": "https",
+				"host": [
+					"{{ base_url }}"
+				],
+				"path": [
+					"api",
+					"pay",
+					"verify",
+					"EP-TXN-20240312-78901"
+				]
+			},
+			"name": "Verify Payment",
+			"description": "Verify the current status of a payment transaction. Check whether a payment has been completed, is still pending, or has failed.",
+			"method": "GET",
+			"body": {},
+			"parameters": [],
+			"headers": [
+				{
+					"name": "Accept",
+					"value": "application/json"
+				}
+			],
+			"authentication": {
+				"type": "apikey",
+				"disabled": false,
+				"key": "X-API-Key",
+				"value": "{{ api_key }}",
+				"addTo": "header"
+			},
+			"metaSortKey": 1710237600100,
+			"settingStoreCookies": true,
+			"settingSendCookies": true,
+			"settingDisableRenderRequestBody": false,
+			"settingEncodeUrl": true,
+			"settingRebuildPath": true,
+			"settingFollowRedirects": "global",
+			"_type": "request"
+		},
+		{
+			"_id": "req_pay_refund",
+			"parentId": "fld_payments",
+			"modified": 1710237600000,
+			"created": 1710237600000,
+			"url": {
+				"raw": "{{ base_url }}/api/pay/refund",
+				"protocol": "https",
+				"host": [
+					"{{ base_url }}"
+				],
+				"path": [
+					"api",
+					"pay",
+					"refund"
+				]
+			},
+			"name": "Refund Payment",
+			"description": "Initiate a full refund for a completed payment. The refund will be processed back to the original payment method.",
+			"method": "POST",
+			"body": {
+				"mimeType": "application/json",
+				"text": "{\n    \"trxId\": \"EP-TXN-20240312-78901\"\n}"
+			},
+			"parameters": [],
+			"headers": [
+				{
+					"name": "Content-Type",
+					"value": "application/json"
+				},
+				{
+					"name": "Accept",
+					"value": "application/json"
+				}
+			],
+			"authentication": {
+				"type": "apikey",
+				"disabled": false,
+				"key": "X-API-Key",
+				"value": "{{ api_key }}",
+				"addTo": "header"
+			},
+			"metaSortKey": 1710237600200,
+			"settingStoreCookies": true,
+			"settingSendCookies": true,
+			"settingDisableRenderRequestBody": false,
+			"settingEncodeUrl": true,
+			"settingRebuildPath": true,
+			"settingFollowRedirects": "global",
+			"_type": "request"
+		},
+		{
+			"_id": "req_merchant_profile",
+			"parentId": "fld_merchant",
+			"modified": 1710237600000,
+			"created": 1710237600000,
+			"url": {
+				"raw": "{{ base_url }}/api/merchant/me",
+				"protocol": "https",
+				"host": [
+					"{{ base_url }}"
+				],
+				"path": [
+					"api",
+					"merchant",
+					"me"
+				]
+			},
+			"name": "Get Profile",
+			"description": "Retrieve the authenticated merchant's profile information including business details, account status, and configuration.",
+			"method": "GET",
+			"body": {},
+			"parameters": [],
+			"headers": [
+				{
+					"name": "Accept",
+					"value": "application/json"
+				}
+			],
+			"authentication": {
+				"type": "apikey",
+				"disabled": false,
+				"key": "X-API-Key",
+				"value": "{{ api_key }}",
+				"addTo": "header"
+			},
+			"metaSortKey": 1710237600000,
+			"settingStoreCookies": true,
+			"settingSendCookies": true,
+			"settingDisableRenderRequestBody": false,
+			"settingEncodeUrl": true,
+			"settingRebuildPath": true,
+			"settingFollowRedirects": "global",
+			"_type": "request"
+		},
+		{
+			"_id": "req_merchant_methods",
+			"parentId": "fld_merchant",
+			"modified": 1710237600000,
+			"created": 1710237600000,
+			"url": {
+				"raw": "{{ base_url }}/api/merchant/methods",
+				"protocol": "https",
+				"host": [
+					"{{ base_url }}"
+				],
+				"path": [
+					"api",
+					"merchant",
+					"methods"
+				]
+			},
+			"name": "Get Methods",
+			"description": "Retrieve the list of payment methods available to the authenticated merchant.",
+			"method": "GET",
+			"body": {},
+			"parameters": [],
+			"headers": [
+				{
+					"name": "Accept",
+					"value": "application/json"
+				}
+			],
+			"authentication": {
+				"type": "apikey",
+				"disabled": false,
+				"key": "X-API-Key",
+				"value": "{{ api_key }}",
+				"addTo": "header"
+			},
+			"metaSortKey": 1710237600100,
+			"settingStoreCookies": true,
+			"settingSendCookies": true,
+			"settingDisableRenderRequestBody": false,
+			"settingEncodeUrl": true,
+			"settingRebuildPath": true,
+			"settingFollowRedirects": "global",
+			"_type": "request"
+		},
+		{
+			"_id": "req_merchant_transactions",
+			"parentId": "fld_merchant",
+			"modified": 1710237600000,
+			"created": 1710237600000,
+			"url": {
+				"raw": "{{ base_url }}/api/merchant/transactions?page=1&limit=20&status=completed&sort=createdAt&order=desc",
+				"protocol": "https",
+				"host": [
+					"{{ base_url }}"
+				],
+				"path": [
+					"api",
+					"merchant",
+					"transactions"
+				],
+				"query": [
+					{
+						"name": "page",
+						"value": "1"
+					},
+					{
+						"name": "limit",
+						"value": "20"
+					},
+					{
+						"name": "status",
+						"value": "completed"
+					},
+					{
+						"name": "sort",
+						"value": "createdAt"
+					},
+					{
+						"name": "order",
+						"value": "desc"
+					}
+				]
+			},
+			"name": "Get Transactions",
+			"description": "Retrieve a paginated list of transactions for the authenticated merchant. Supports filtering and sorting.",
+			"method": "GET",
+			"body": {},
+			"parameters": [],
+			"headers": [
+				{
+					"name": "Accept",
+					"value": "application/json"
+				}
+			],
+			"authentication": {
+				"type": "apikey",
+				"disabled": false,
+				"key": "X-API-Key",
+				"value": "{{ api_key }}",
+				"addTo": "header"
+			},
+			"metaSortKey": 1710237600200,
+			"settingStoreCookies": true,
+			"settingSendCookies": true,
+			"settingDisableRenderRequestBody": false,
+			"settingEncodeUrl": true,
+			"settingRebuildPath": true,
+			"settingFollowRedirects": "global",
+			"_type": "request"
+		},
+		{
+			"_id": "req_webhook_test",
+			"parentId": "fld_webhooks",
+			"modified": 1710237600000,
+			"created": 1710237600000,
+			"url": {
+				"raw": "{{ base_url }}/api/merchant/webhook",
+				"protocol": "https",
+				"host": [
+					"{{ base_url }}"
+				],
+				"path": [
+					"api",
+					"merchant",
+					"webhook"
+				]
+			},
+			"name": "Test Webhook",
+			"description": "Test your webhook endpoint by sending a sample webhook event to your configured webhook URL.",
+			"method": "POST",
+			"body": {
+				"mimeType": "application/json",
+				"text": "{\n    \"eventType\": \"payment.completed\",\n    \"payload\": {\n        \"trxId\": \"EP-TXN-20240312-78901\",\n        \"slug\": \"order-2024-12345\",\n        \"amount\": 2999.99,\n        \"currency\": \"BDT\",\n        \"method\": \"card\",\n        \"status\": \"completed\",\n        \"customerName\": \"John Doe\",\n        \"customerEmail\": \"john.doe@example.com\"\n    }\n}"
+			},
+			"parameters": [],
+			"headers": [
+				{
+					"name": "Content-Type",
+					"value": "application/json"
+				},
+				{
+					"name": "Accept",
+					"value": "application/json"
+				}
+			],
+			"authentication": {
+				"type": "apikey",
+				"disabled": false,
+				"key": "X-API-Key",
+				"value": "{{ api_key }}",
+				"addTo": "header"
+			},
+			"metaSortKey": 1710237600000,
+			"settingStoreCookies": true,
+			"settingSendCookies": true,
+			"settingDisableRenderRequestBody": false,
+			"settingEncodeUrl": true,
+			"settingRebuildPath": true,
+			"settingFollowRedirects": "global",
+			"_type": "request"
+		},
+		{
+			"_id": "req_webhook_signature",
+			"parentId": "fld_webhooks",
+			"modified": 1710237600000,
+			"created": 1710237600000,
+			"url": {
+				"raw": "{{ base_url }}/api/merchant/webhook",
+				"protocol": "https",
+				"host": [
+					"{{ base_url }}"
+				],
+				"path": [
+					"api",
+					"merchant",
+					"webhook"
+				]
+			},
+			"name": "Webhook Signature Verification",
+			"description": "Demonstrates how Easy Payment sends webhook events with signature headers for verification.",
+			"method": "POST",
+			"body": {
+				"mimeType": "application/json",
+				"text": "{\n    \"event\": \"payment.completed\",\n    \"data\": {\n        \"trxId\": \"EP-TXN-20240312-78901\",\n        \"slug\": \"order-2024-12345\",\n        \"amount\": 2999.99,\n        \"currency\": \"BDT\",\n        \"method\": \"card\",\n        \"status\": \"completed\",\n        \"customerName\": \"John Doe\",\n        \"customerEmail\": \"john.doe@example.com\",\n        \"customerPhone\": \"+8801712345678\",\n        \"paidAt\": \"2024-03-12T10:05:32Z\"\n    },\n    \"timestamp\": \"2024-03-12T10:05:32Z\",\n    \"merchantId\": \"MCH-2024-001\"\n}"
+			},
+			"parameters": [],
+			"headers": [
+				{
+					"name": "Content-Type",
+					"value": "application/json"
+				},
+				{
+					"name": "X-EasyPay-Signature",
+					"value": "sha256=a1b2c3d4e5f6g7h8i9j0k1l2m3n4o5p6q7r8s9t0u1v2w3x4y5z6a7b8c9d0e1f2"
+				},
+				{
+					"name": "X-EasyPay-Timestamp",
+					"value": "1710237600"
+				}
+			],
+			"authentication": {
+				"type": "apikey",
+				"disabled": false,
+				"key": "X-API-Key",
+				"value": "{{ api_key }}",
+				"addTo": "header"
+			},
+			"metaSortKey": 1710237600100,
+			"settingStoreCookies": true,
+			"settingSendCookies": true,
+			"settingDisableRenderRequestBody": false,
+			"settingEncodeUrl": true,
+			"settingRebuildPath": true,
+			"settingFollowRedirects": "global",
+			"_type": "request"
+		}
+	]
+}
